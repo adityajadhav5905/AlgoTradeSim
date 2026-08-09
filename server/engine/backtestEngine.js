@@ -75,7 +75,7 @@ function computeMetrics(equityCurve, trades, initialCapital) {
   const closedTrades = trades.filter(t => t.profitLoss !== undefined && t.profitLoss !== null);
   const wins = closedTrades.filter(t => t.profitLoss > 0);
   const losses = closedTrades.filter(t => t.profitLoss < 0);
-  
+
   const winRate = closedTrades.length ? (wins.length / closedTrades.length) * 100 : 0;
   const grossProfit = wins.reduce((s, t) => s + t.profitLoss, 0);
   const grossLoss = Math.abs(losses.reduce((s, t) => s + t.profitLoss, 0));
@@ -279,8 +279,14 @@ export async function runBacktest({ code, stocks, startDate, endDate, initialCap
         let qty = order.action === 'BUY_ALL'
           ? Math.floor(portfolio.cash / (slippedPrice * (1 + COMMISSION_RATE)))
           : order.quantity;
-        
-        const cost = qty * slippedPrice * (1 + COMMISSION_RATE);
+
+        let cost = qty * slippedPrice * (1 + COMMISSION_RATE);
+        if (qty > 0 && cost > portfolio.cash) {
+          // Capital is less than amount required to buy requested stocks. Buy maximum possible stocks.
+          qty = Math.floor(portfolio.cash / (slippedPrice * (1 + COMMISSION_RATE)));
+          cost = qty * slippedPrice * (1 + COMMISSION_RATE);
+        }
+
         if (qty > 0 && cost <= portfolio.cash) {
           const totalShares = pos.shares + qty;
           // Calculate new average buying price for tracking P/L

@@ -103,6 +103,23 @@ app.get("/health", (req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const distPath = path.join(__dirname, '../client/dist');
+
+app.use(express.static(distPath));
+
+// Fallback all non-API GET requests to index.html
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api') || req.path.startsWith('/health')) {
+    return next();
+  }
+  res.sendFile(path.join(distPath, 'index.html'));
+});
+
 // Global error handling middleware.
 // If any API controller encounters an unhandled exception, it forwards it to `next(err)`.
 // This catch-all middleware intercepts it, logs the error stack trace, and returns a clean 500 status.

@@ -32,11 +32,20 @@ export function UserProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   // Hook that runs once after the provider component mounts.
-  // To ensure the site always opens on the login page and logs out on refresh/hard refresh,
-  // we clear the stored user session from localStorage and set user state to null.
+  // We check if a stored user session exists in localStorage and load it.
   useEffect(() => {
-    localStorage.removeItem(STORAGE_KEY);
-    setUser(null);
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      try {
+        const userData = JSON.parse(stored);
+        if (userData && userData.token) {
+          setUser(userData);
+        }
+      } catch (err) {
+        console.error('[UserContext] Failed to load stored session:', err);
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    }
     setLoading(false);
   }, []);
 

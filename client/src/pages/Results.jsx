@@ -81,16 +81,23 @@ export default function Results() {
   // Filter candle array for lightweight-charts
   const priceChartData = selectedStock ? data.priceData?.[selectedStock] || [] : [];
 
+  // Helper to resolve strategy display name
+  const strategyDisplayName = (!data.strategyName || data.strategyName.trim() === '' || data.strategyName === 'Untitled Strategy')
+    ? (data.userName || user?.name || 'Trader')
+    : data.strategyName;
+
   // Creates and triggers download of raw transaction lines
   const handleDownloadLog = () => {
     if (!data.trades?.length) return;
-    const content = data.trades.map(formatTradeLogLine).join('\n');
+    const header = "Date | Action | Quantity | Price | Available Capital | Portfolio Value\n" +
+                   "========================================================================\n";
+    const content = header + data.trades.map(formatTradeLogLine).join('\n');
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     // Replace characters to form clean file string name
-    link.download = `${data.strategyName.replace(/[^a-zA-Z0-9_-]/g, '_')}_trade_log.txt`;
+    link.download = `${strategyDisplayName.replace(/[^a-zA-Z0-9_-]/g, '_')}_trade_log.txt`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -99,12 +106,16 @@ export default function Results() {
 
   // Creates and triggers download of the overall performance report file
   const handleDownloadReport = () => {
-    const content = buildBacktestReport({ ...data, netProfit: data.netProfit ?? (data.finalCapital - data.initialCapital) });
+    const content = buildBacktestReport({
+      ...data,
+      strategyName: strategyDisplayName,
+      netProfit: data.netProfit ?? (data.finalCapital - data.initialCapital)
+    });
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${data.strategyName.replace(/[^a-zA-Z0-9_-]/g, '_')}_backtest_report.txt`;
+    link.download = `${strategyDisplayName.replace(/[^a-zA-Z0-9_-]/g, '_')}_backtest_report.txt`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

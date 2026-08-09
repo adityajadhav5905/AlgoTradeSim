@@ -48,14 +48,14 @@ export const getReturnColor = (value) => {
 /**
  * Constructs a single, readable line of trade record for downloading raw logs.
  * Fixed: Added space and pipeline separators ' | ' to prevent compressed fields.
- * Example: 2023-05-15 BUY 100 shares @ ₹1,450.00 | Cash: ₹8,55,000.00 | Portfolio: ₹10,00,000.00
+ * Example: 2023-05-15 BUY 100 shares @ ₹1,450.00 | Available Capital: ₹8,55,000.00 | Portfolio: ₹10,00,000.00
  */
 export const formatTradeLogLine = (trade) => {
   if (!trade) return '';
   const price = trade.price ?? 0;
   const cash = trade.cash ?? 0;
   const portfolioValue = trade.portfolioValue ?? 0;
-  const cashLabel = `Cash: ₹${cash.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const cashLabel = `Available Capital: ₹${cash.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const portfolioLabel = `Portfolio: ₹${portfolioValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return `${trade.date} ${trade.action} ${trade.quantity} shares @ ₹${price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} | ${cashLabel} | ${portfolioLabel}`;
 };
@@ -65,8 +65,11 @@ export const formatTradeLogLine = (trade) => {
  */
 export const buildBacktestReport = (data) => {
   const netProfit = data.netProfit ?? (data.finalCapital - data.initialCapital);
+  const strategyName = (!data.strategyName || data.strategyName.trim() === '' || data.strategyName === 'Untitled Strategy')
+    ? (data.userName || 'Trader')
+    : data.strategyName;
   const lines = [
-    `Strategy: ${data.strategyName}`,
+    `Strategy: ${strategyName}`,
     `Stocks: ${data.stocks?.join(', ') || 'N/A'}`,
     `Period: ${data.startDate} → ${data.endDate}`,
     `Initial Capital: ${formatCurrency(data.initialCapital)}`,
@@ -81,15 +84,20 @@ export const buildBacktestReport = (data) => {
     `Total Trades: ${data.totalTrades ?? 0}`,
     '',
     '=== Equity Curve ===',
+    'Date, Portfolio Value',
     ...(data.equityCurve || []).map(point => `${point.date}, ${formatCurrency(point.value)}`),
     '',
     '=== Drawdown Curve ===',
+    'Date, Drawdown %',
     ...(data.drawdownCurve || []).map(point => `${point.date}, ${formatPercent(point.drawdown)}`),
     '',
     '=== Monthly Returns ===',
+    'Month, Return %',
     ...(data.monthlyReturns || []).map(point => `${point.month}, ${formatPercent(point.return)}`),
     '',
     '=== Trades ===',
+    'Date | Action | Quantity | Price | Available Capital | Portfolio Value',
+    '===========================================================',
     ...(data.trades || []).map(formatTradeLogLine),
   ];
   return lines.join('\n');

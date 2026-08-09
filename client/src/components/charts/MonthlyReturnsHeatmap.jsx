@@ -18,16 +18,26 @@
  *    accommodating smaller browser viewports by wrapping cells on mobile.
  */
 
+const formatMonthLabel = (monthStr) => {
+  if (!monthStr || !monthStr.includes('-')) return monthStr;
+  const [year, month] = monthStr.split('-');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthIdx = parseInt(month, 10) - 1;
+  const monthName = months[monthIdx] || month;
+  const shortYear = year.slice(-2);
+  return `${monthName}-${shortYear}`;
+};
+
 export default function MonthlyReturnsHeatmap({ data }) {
   // Guard check: Render text if there are no backtested dates
   if (!data?.length) return <p className="text-muted text-sm p-4">No monthly data available</p>;
 
-  // Return the background color class depending on performance range thresholds
-  const getColor = (ret) => {
-    if (ret > 5) return 'bg-success/80';  // Strong positive month
-    if (ret > 0) return 'bg-success/30';  // Moderate positive month
-    if (ret > -5) return 'bg-danger/30';  // Moderate negative month
-    return 'bg-danger/80';                // Strong negative month
+  // Return the background and text color classes depending on performance range thresholds
+  const getCellClasses = (ret) => {
+    if (ret > 5) return { bg: 'bg-success/80', text: 'text-white dark:text-slate-900', label: 'text-white/70 dark:text-slate-900/70' };
+    if (ret > 0) return { bg: 'bg-success/20', text: 'text-success dark:text-success', label: 'text-success/70 dark:text-success/70' };
+    if (ret > -5) return { bg: 'bg-danger/20', text: 'text-danger dark:text-danger', label: 'text-danger/70 dark:text-danger/70' };
+    return { bg: 'bg-danger/80', text: 'text-white dark:text-slate-900', label: 'text-white/70 dark:text-slate-900/70' };
   };
 
   return (
@@ -35,20 +45,27 @@ export default function MonthlyReturnsHeatmap({ data }) {
       {/* 
         Grid Container:
         - Sets cell sizing and auto-wrapping breakpoints.
-        - `min-w-[400px]` prevents grid cells from squishing too small.
+        - `min-w-[500px]` prevents grid cells from squishing too small.
       */}
-      <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-1 min-w-[400px]">
-        {data.map(({ month, return: ret }) => (
-          <div
-            key={month}
-            className={`rounded p-2 text-center ${getColor(ret)}`}
-            title={`${month}: ${ret.toFixed(2)}%`} // Hover tooltip showing full date and percentage return
-          >
-            {/* Show month index, e.g. slice '2023-05' to display '05' */}
-            <p className="text-[9px] text-gray-400">{month.slice(5)}</p>
-            <p className="text-[10px] font-mono font-semibold text-theme-primary">{ret.toFixed(1)}%</p>
-          </div>
-        ))}
+      <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-2 min-w-[500px]">
+        {data.map(({ month, return: ret }) => {
+          const { bg, text, label } = getCellClasses(ret);
+          return (
+            <div
+              key={month}
+              className={`rounded-lg p-3 text-center transition-all hover:scale-105 duration-200 shadow-sm ${bg}`}
+              title={`${month}: ${ret.toFixed(2)}%`} // Hover tooltip showing full date and percentage return
+            >
+              {/* Show month abbreviation and year, e.g. 'Jan-22' */}
+              <p className={`text-xs font-semibold mb-1 uppercase tracking-wider ${label}`}>
+                {formatMonthLabel(month)}
+              </p>
+              <p className={`text-sm font-mono font-bold ${text}`}>
+                {ret >= 0 ? '+' : ''}{ret.toFixed(1)}%
+              </p>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

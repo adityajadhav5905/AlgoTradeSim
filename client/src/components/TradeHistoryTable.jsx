@@ -35,6 +35,8 @@ export default function TradeHistoryTable({ trades }) {
             <th className="text-right p-3">Qty</th>
             <th className="text-right p-3">Price</th>
             <th className="text-right p-3">P/L</th>
+            <th className="text-right p-3">Available Capital</th>
+            <th className="text-right p-3">Portfolio Value</th>
           </tr>
         </thead>
         <tbody>
@@ -60,6 +62,12 @@ export default function TradeHistoryTable({ trades }) {
               */}
               <td className={`p-3 text-right font-mono ${t.profitLoss > 0 ? 'text-success' : t.profitLoss < 0 ? 'text-danger' : 'text-muted'}`}>
                 {t.profitLoss != null ? formatCurrency(t.profitLoss) : '—'}
+              </td>
+              <td className="p-3 text-right font-mono text-theme-primary">
+                {t.cash != null ? formatCurrency(t.cash) : '—'}
+              </td>
+              <td className="p-3 text-right font-mono text-theme-primary">
+                {t.portfolioValue != null ? formatCurrency(t.portfolioValue) : '—'}
               </td>
             </tr>
           ))}

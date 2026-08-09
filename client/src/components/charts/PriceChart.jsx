@@ -28,17 +28,17 @@ import { createChart, CrosshairMode } from 'lightweight-charts';
 import { useTheme } from '../../context/ThemeContext';
 
 /**
- * Extracts active color variables from root CSS styles.
+ * Extracts active colors depending on the selected theme.
  */
-function getChartTheme() {
-  const style = getComputedStyle(document.documentElement);
+function getChartTheme(theme) {
+  const isDark = theme === 'dark';
   return {
-    background: style.getPropertyValue('--chart-bg').trim() || '#111820',
-    text: style.getPropertyValue('--chart-text').trim() || '#94a3b8',
-    grid: style.getPropertyValue('--chart-grid').trim() || '#1e293b',
-    up: style.getPropertyValue('--success').trim() || '#00ff88',
-    down: style.getPropertyValue('--danger').trim() || '#ff4d4d',
-    accent: style.getPropertyValue('--accent').trim() || '#00d1ff',
+    background: isDark ? '#111820' : '#ffffff',
+    text: isDark ? '#94a3b8' : '#64748b',
+    grid: isDark ? '#1e293b' : '#e2e8f0',
+    up: isDark ? '#00ff88' : '#059669',
+    down: isDark ? '#ff4d4d' : '#dc2626',
+    accent: isDark ? '#00d1ff' : '#0099cc',
   };
 }
 
@@ -53,7 +53,7 @@ export default function PriceChart({ data, height = 300 }) {
     // Return early if ref is unanchored or data is empty
     if (!containerRef.current || !data?.length) return;
 
-    const colors = getChartTheme();
+    const colors = getChartTheme(theme);
     // 1. Initialize Lightweight Charts instance
     const chart = createChart(containerRef.current, {
       width: containerRef.current.clientWidth,
@@ -121,7 +121,7 @@ export function LineChart({ data, height = 250, color, valueKey = 'value', label
   useEffect(() => {
     if (!containerRef.current || !data?.length) return;
 
-    const colors = getChartTheme();
+    const colors = getChartTheme(theme);
     const lineColor = color || colors.accent;
 
     // 1. Initialize Chart
