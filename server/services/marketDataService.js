@@ -10,12 +10,29 @@
  * 
  * Update:
  * Integrated Redis as a transparent caching layer for stock historical data.
+ * TTL/expiration is applied to both the Redis L2 cache and the in-memory L1 cache
+ * so that stale market data is automatically evicted and re-fetched from Yahoo Finance.
  */
 
 import { createClient } from 'redis';
 import { ALL_SYMBOLS } from '../utils/constants.js';
 
-// Cache map storing loaded candles in RAM: { SYMBOL: [candle1, candle2...] }
+// ── TTL Configuration ──────────────────────────────────────────────────────
+// How long (in seconds) Redis should retain cached OHLCV data before expiring.
+// Historical daily candles are stable within a trading day, so 24 h is safe.
+// Override via environment variable: REDIS_MARKET_DATA_TTL_SECONDS
+const REDIS_TTL_SECONDS = parseInt(process.env.REDIS_MARKET_DATA_TTL_SECONDS, 10) || 86400; // 24 hours
+
+// Mirror TTL for the in-memory L1 cache (milliseconds).
+// Keeps the two layers consistent; prevents serving stale data from RAM when
+// the Redis entry has already expired (e.g. after a long-running process).
+const MEM_TTL_MS = REDIS_TTL_SECONDS * 1000;
+
+/**
+ * In-memory cache entry shape:
+ *   { candles: Array<Candle>, expiresAt: number (epoch ms) }
+ * Stored under: cache.get(SYMBOL)
+ */
 const cache = new Map();
 
 // Yahoo Finance mappings for Indian indices
@@ -142,22 +159,28 @@ function getYahooSymbol(symbol) {
 export async function loadSymbolData(symbol) {
   const upper = symbol.toUpperCase();
 
-  // 1. Check in-memory RAM cache first
+  // 1. Check in-memory RAM cache first (validate TTL)
   if (cache.has(upper)) {
-    return cache.get(upper);
+    const entry = cache.get(upper);
+    if (Date.now() < entry.expiresAt) {
+      return entry.candles;
+    }
+    // Entry has expired – evict and fall through to Redis / network
+    console.log(`[Cache] Expired in-memory entry for ${upper}, evicting`);
+    cache.delete(upper);
   }
 
   const cacheKey = `stock:${upper}`;
 
-  // 2. Check Redis cache if connected
+  // 2. Check Redis cache if connected (Redis manages its own TTL automatically)
   if (isRedisConnected && redisClient) {
     try {
       const cachedData = await redisClient.get(cacheKey);
       if (cachedData) {
         console.log(`[Cache] Hit ${cacheKey}`);
         const candles = JSON.parse(cachedData);
-        // Save to in-memory cache for fast subsequent access
-        cache.set(upper, candles);
+        // Populate in-memory cache with a fresh TTL window
+        cache.set(upper, { candles, expiresAt: Date.now() + MEM_TTL_MS });
         return candles;
       } else {
         console.log(`[Cache] Miss ${cacheKey}`);
@@ -230,14 +253,14 @@ export async function loadSymbolData(symbol) {
 
     console.log(`Successfully fetched ${upper} (${candles.length} rows)`);
 
-    // Save to in-memory cache
-    cache.set(upper, candles);
+    // Save to in-memory cache with TTL
+    cache.set(upper, { candles, expiresAt: Date.now() + MEM_TTL_MS });
 
-    // Save to Redis cache if connected
+    // Save to Redis cache with TTL (EX sets expiry in seconds)
     if (isRedisConnected && redisClient) {
       try {
-        await redisClient.set(cacheKey, JSON.stringify(candles));
-        console.log(`[Cache] Saved ${cacheKey}`);
+        await redisClient.set(cacheKey, JSON.stringify(candles), { EX: REDIS_TTL_SECONDS });
+        console.log(`[Cache] Saved ${cacheKey} (TTL: ${REDIS_TTL_SECONDS}s)`);
       } catch (err) {
         console.error(`[Redis] Error setting key ${cacheKey}:`, err.message);
       }
