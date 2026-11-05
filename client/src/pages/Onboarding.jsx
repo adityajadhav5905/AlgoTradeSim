@@ -252,10 +252,6 @@ export default function Onboarding() {
           )}
 
         </div>
-
-        <p className="text-center text-xs text-muted mt-6">
-          OTP based secure verification. Session tokens are signed using JWT.
-        </p>
       </div>
     </div>
   );

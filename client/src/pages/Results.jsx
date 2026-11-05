@@ -90,7 +90,7 @@ export default function Results() {
   const handleDownloadLog = () => {
     if (!data.trades?.length) return;
     const header = "Date | Action | Quantity | Price | Available Capital | Portfolio Value\n" +
-                   "========================================================================\n";
+      "========================================================================\n";
     const content = header + data.trades.map(formatTradeLogLine).join('\n');
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);

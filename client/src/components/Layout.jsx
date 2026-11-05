@@ -87,22 +87,11 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen bg-bg-primary flex flex-col">
-      {/* Top status bar */}
-      <header className="h-10 bg-bg-secondary border-b border-border flex items-center justify-between px-4 text-xs text-muted shrink-0">
-        <span className="flex items-center gap-2">
-          {/* Pulsing indicator light */}
-          <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
-          LIVE — HISTORICAL DATA VIA CSV
-        </span>
-        <span className="font-mono">ENGINE V1.0</span>
-      </header>
-
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar - Hidden on mobile screens */}
         <aside className="w-56 bg-bg-secondary border-r border-border flex flex-col shrink-0 hidden md:flex">
           <div className="p-4 border-b border-border">
             <SiteLogo className="h-9" />
-            <p className="text-[10px] text-muted mt-1.5 ml-0.5">SIMULATOR / v1.0</p>
           </div>
 
           <nav className="flex-1 p-3 space-y-1">
@@ -113,8 +102,8 @@ export default function Layout() {
                 className={({ isActive }) =>
                   `flex items-center gap-3 px-3 py-2.5 rounded text-sm transition-all duration-200
                    ${isActive
-                     ? 'bg-accent/10 text-accent border border-accent/30'
-                     : 'text-theme-secondary hover:text-theme-primary hover:bg-bg-hover'}`
+                    ? 'bg-accent/10 text-accent border border-accent/30'
+                    : 'text-theme-secondary hover:text-theme-primary hover:bg-bg-hover'}`
                 }
               >
                 <Icon className="w-4 h-4" />
@@ -122,10 +111,6 @@ export default function Layout() {
               </NavLink>
             ))}
           </nav>
-
-          <div className="p-3 border-t border-border text-[10px] text-muted">
-            <NavLink to="/reference" className="hover:text-accent transition-colors">DSL Reference</NavLink>
-          </div>
         </aside>
 
         {/* Main content viewport */}
