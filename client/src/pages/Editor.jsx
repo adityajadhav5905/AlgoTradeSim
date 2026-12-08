@@ -40,6 +40,7 @@ import { getDefaultDateRange, formatPercent } from '../utils/format';
 import AIAssistant from '../components/AIAssistant';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { registerStrategyCompletions } from '../utils/monacoSetup';
+import { VARIABLE_DOCS, FUNCTION_DOCS } from '../utils/dslDocs';
 
 // Default starting template in the editor code panel
 const DEFAULT_CODE = `if(sma50 > sma200)
@@ -56,7 +57,7 @@ export default function StrategyEditor() {
   const { strategyId } = useParams(); // Extracts strategy ID from URL parameters
   const location = useLocation(); // Allows checking page routing transition parameters
   const navigate = useNavigate();
-  const { user } = useUser();
+  const { isRecruiter, addRecruiterBacktest } = useUser();
 
   // Code editor states
   const [code, setCode] = useState(DEFAULT_CODE); // Raw code content string
@@ -83,6 +84,7 @@ export default function StrategyEditor() {
   const [saving, setSaving] = useState(false);
   const [lastResult, setLastResult] = useState(null);
   const [showExamples, setShowExamples] = useState(false);
+  const [hoveredDoc, setHoveredDoc] = useState(null);
   
   // Timer reference to manage debounced validate queries
   const validateTimer = useRef(null);
@@ -94,9 +96,11 @@ export default function StrategyEditor() {
   // 1. Initial Page Load (mount hook)
   useEffect(() => {
     async function init() {
-      // Load available settings, functions, symbols, and strategies from backend API
+      // Load available settings, functions, symbols, and (for authenticated users) saved strategies
       const [refRes, symRes, stratRes] = await Promise.all([
-        getReference(), getMarketSymbols(), getStrategies(),
+        getReference(),
+        getMarketSymbols(),
+        isRecruiter ? Promise.resolve({ data: [] }) : getStrategies(),
       ]);
       setReference(refRes.data);
       setSymbols(symRes.data);
@@ -111,8 +115,8 @@ export default function StrategyEditor() {
         }
       }
 
-      // If the route has a strategyId, load that specific strategy's code
-      if (strategyId) {
+      // If the route has a strategyId, load that specific strategy's code (authenticated users only)
+      if (!isRecruiter && strategyId) {
         const strat = stratRes.data.find(s => s.strategyId === strategyId);
         if (strat) { 
           setCode(strat.code); 
@@ -122,7 +126,7 @@ export default function StrategyEditor() {
       }
     }
     init();
-  }, [strategyId, location.state]);
+  }, [strategyId, location.state, isRecruiter]);
 
   // Synchronize Monaco autocomplete options whenever the API returns available indicator variables/functions
   useEffect(() => {
@@ -210,17 +214,17 @@ export default function StrategyEditor() {
     URL.revokeObjectURL(url); // Free memory allocations
   };
 
-  // 6. Multi-Stock Ticker Selector Toggle (Max limit 5)
-  const toggleStock = (symbol) => {
-    setSelectedStocks(prev => {
-      if (prev.includes(symbol)) {
-        // Must have at least 1 stock selected to prevent division errors in chart layouts
-        return prev.length > 1 ? prev.filter(s => s !== symbol) : prev;
-      }
-      if (prev.length >= 5) return prev; // Upper limit boundary
-      return [...prev, symbol];
-    });
+  // 6. Single-Stock Ticker Selector (only one stock per strategy backtest)
+  const selectStock = (symbol) => {
+    setSelectedStocks([symbol]);
   };
+
+  // Show floating definition tooltip on variable/function badge hover
+  const handleShowDocTooltip = (e, label, title, description) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setHoveredDoc({ label, title, description, rect });
+  };
+  const handleHideDocTooltip = () => setHoveredDoc(null);
 
   // 7. Run Backtest Event Handler
   const handleRunBacktest = async () => {
@@ -231,7 +235,7 @@ export default function StrategyEditor() {
     try {
       // Call time-series simulation pipeline
       const res = await runBacktest({
-        strategyId: currentId,
+        strategyId: isRecruiter ? null : currentId,
         strategyName,
         code,
         stocks: selectedStocks,
@@ -240,8 +244,13 @@ export default function StrategyEditor() {
         initialCapital: capital,
       });
       setLastResult(res.data);
-      // Route user to results report page once finished
-      navigate(`/results/${res.data.backtestId}`);
+      if (isRecruiter) {
+        addRecruiterBacktest(res.data);
+        navigate(`/results/${res.data.backtestId}`, { state: { backtestData: res.data } });
+      } else {
+        // Route user to results report page once finished
+        navigate(`/results/${res.data.backtestId}`);
+      }
     } catch (err) {
       alert(err.response?.data?.error || 'Backtest failed');
     } finally {
@@ -272,42 +281,42 @@ export default function StrategyEditor() {
   };
 
   return (
-    <div className="flex flex-col h-full animate-fade-in">
+    <div className="flex flex-col h-full overflow-hidden animate-fade-in">
       
-      <div className="flex flex-1 overflow-hidden flex-col lg:flex-row">
+      <div className="flex flex-1 min-h-0 overflow-hidden flex-col lg:flex-row">
         
         {/* Left: Saved Strategies Sidebar */}
-        <aside className="w-full lg:w-48 bg-bg-secondary border-b lg:border-b-0 lg:border-r border-border
-                          p-3 overflow-y-auto shrink-0 max-h-32 lg:max-h-none">
-          <p className="text-[10px] text-muted uppercase tracking-wider mb-2">Sample Strategies</p>
-          <div className="space-y-1">
+        <aside className="w-full lg:w-56 bg-bg-secondary border-b lg:border-b-0 lg:border-r border-border
+                          p-3 min-h-0 overflow-y-auto shrink-0 max-h-32 lg:max-h-none lg:h-full">
+          <p className="text-xs font-bold text-theme-secondary uppercase tracking-wider mb-2.5">Sample Strategies</p>
+          <div className="space-y-1.5">
             {strategies.map(s => (
               <button
                 key={s.strategyId}
                 onClick={() => loadStrategy(s)}
-                className={`w-full text-left p-2 rounded text-xs transition-all
+                className={`w-full text-left p-2.5 rounded text-sm transition-all
                   ${currentId === s.strategyId
-                    ? 'bg-accent/10 border border-accent/30 text-accent'
-                    : 'hover:bg-bg-hover text-gray-400 border border-transparent'}`}
+                    ? 'bg-accent/15 border border-accent/40 text-accent font-semibold'
+                    : 'hover:bg-bg-hover text-theme-primary font-medium border border-transparent'}`}
               >
-                <p className="font-medium truncate">{s.strategyName}</p>
+                <p className="font-semibold truncate">{s.strategyName}</p>
               </button>
             ))}
             {reference.examples?.map(ex => (
               <button
                 key={ex.name}
                 onClick={() => loadExample(ex)}
-                className="w-full text-left p-2 rounded text-xs hover:bg-bg-hover text-gray-400 border border-transparent"
+                className="w-full text-left p-2.5 rounded text-sm hover:bg-bg-hover text-theme-primary border border-transparent transition-colors"
               >
-                <p className="font-medium truncate">{ex.name}</p>
-                <p className="text-[10px] text-muted truncate">{ex.description}</p>
+                <p className="font-semibold truncate">{ex.name}</p>
+                <p className="text-xs text-theme-secondary truncate mt-0.5">{ex.description}</p>
               </button>
             ))}
           </div>
         </aside>
 
         {/* Center Panel: Code Editor + AI assistant chatbot */}
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           
           {/* Header Toolbar */}
           <div className="flex items-center gap-2 px-4 py-2 border-b border-border bg-bg-secondary shrink-0 flex-wrap">
@@ -316,7 +325,7 @@ export default function StrategyEditor() {
               value={strategyName}
               onChange={e => setStrategyName(e.target.value)}
             />
-            <span className="text-xs text-muted font-mono hidden sm:inline">
+            <span className="text-xs font-semibold text-theme-secondary font-mono hidden sm:inline">
               strategy.cpp / {selectedStocks[0]}
             </span>
             <div className="flex items-center gap-1 ml-auto">
@@ -324,14 +333,16 @@ export default function StrategyEditor() {
               {validation.valid
                 ? <CheckCircle className="w-4 h-4 text-success" />
                 : <XCircle className="w-4 h-4 text-danger" />}
-              <button onClick={handleSave} disabled={saving || !validation.valid}
-                className="btn-secondary flex items-center gap-1 text-xs py-1.5 px-2">
-                <Save className="w-3 h-3" /> Save
-              </button>
+              {!isRecruiter && (
+                <button onClick={handleSave} disabled={saving || !validation.valid}
+                  className="btn-secondary flex items-center gap-1 text-xs py-1.5 px-2">
+                  <Save className="w-3 h-3" /> Save
+                </button>
+              )}
               <button onClick={handleDownloadStrategy} className="btn-secondary flex items-center gap-1 text-xs py-1.5 px-2">
                 <Download className="w-3 h-3" /> Download .cpp
               </button>
-              {currentId && (
+              {!isRecruiter && currentId && (
                 <button onClick={handleDelete} className="btn-secondary flex items-center gap-1 text-xs py-1.5 px-2 text-danger">
                   <Trash2 className="w-3 h-3" />
                 </button>
@@ -339,8 +350,8 @@ export default function StrategyEditor() {
             </div>
           </div>
 
-          {/* Monaco Editor Component wrapper */}
-          <div className="flex-1 min-h-[250px]">
+          {/* Monaco Editor Component wrapper (bounded by flex-1 min-h-0 so internal scrolling handles long code) */}
+          <div className="flex-1 min-h-0 overflow-hidden">
             <Editor
               height="100%"
               defaultLanguage="cpp"
@@ -357,19 +368,20 @@ export default function StrategyEditor() {
                 renderLineHighlight: 'line',
                 padding: { top: 12 },
                 suggest: { showKeywords: true },
+                automaticLayout: true,
               }}
             />
           </div>
 
           {/* Validation Parser Error Listings */}
           {!validation.valid && validation.errors?.length > 0 && (
-            <div className="px-4 py-2 bg-danger/10 border-t border-danger/20 text-danger text-xs">
+            <div className="px-4 py-2 bg-danger/10 border-t border-danger/20 text-danger text-xs shrink-0 max-h-24 overflow-y-auto">
               {validation.errors.map((e, i) => <p key={i}>{e}</p>)}
             </div>
           )}
 
           {/* AI assistant component sidebar */}
-          <div className="border-t border-border p-4 bg-bg-secondary shrink-0 max-h-[340px] overflow-y-auto">
+          <div className="border-t border-border p-4 bg-bg-secondary shrink-0 max-h-[240px] overflow-y-auto">
             <AIAssistant
               code={code}
               onCodeGenerated={setCode}
@@ -379,22 +391,25 @@ export default function StrategyEditor() {
         </div>
 
         {/* Right Panel: Backtesting Config & DSL references */}
-        <aside className="w-full lg:w-72 bg-bg-secondary border-t lg:border-t-0 lg:border-l border-border
-                          p-4 overflow-y-auto shrink-0">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-theme-primary mb-3">Backtest Config</h3>
+        <aside className="w-full lg:w-80 bg-bg-secondary border-t lg:border-t-0 lg:border-l border-border
+                          p-4 min-h-0 overflow-y-auto shrink-0 max-h-60 lg:max-h-none lg:h-full">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-theme-primary mb-4">Backtest Config</h3>
 
-          <div className="space-y-3 mb-5">
+          <div className="space-y-4 mb-6">
             <div>
-              <label className="text-[10px] text-muted uppercase">Symbol(s) — max 5</label>
-              <div className="flex flex-wrap gap-1 mt-1">
+              <label className="block text-xs font-semibold text-theme-secondary uppercase tracking-wide mb-2">
+                Symbol (single stock)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
                 {symbols.stocks?.map(s => (
                   <button
                     key={s}
-                    onClick={() => toggleStock(s)}
-                    className={`px-2 py-0.5 rounded text-[10px] font-mono transition-all
-                      ${selectedStocks.includes(s)
-                        ? 'bg-accent/20 text-accent border border-accent/40'
-                        : 'bg-bg-hover text-muted border border-border'}`}
+                    type="button"
+                    onClick={() => selectStock(s)}
+                    className={`px-2.5 py-1 rounded text-xs font-mono font-semibold transition-all
+                      ${selectedStocks[0] === s
+                        ? 'bg-accent/15 text-accent border border-accent shadow-sm'
+                        : 'bg-bg-primary text-theme-primary border border-border hover:border-accent/50'}`}
                   >
                     {s}
                   </button>
@@ -402,61 +417,109 @@ export default function StrategyEditor() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="text-[10px] text-muted uppercase">Start</label>
-                <input type="date" className="input-field mt-1 text-xs" value={startDate}
+                <label className="block text-xs font-semibold text-theme-secondary uppercase tracking-wide mb-1">Start</label>
+                <input type="date" className="input-field text-sm font-medium" value={startDate}
                   onChange={e => setStartDate(e.target.value)} />
               </div>
               <div>
-                <label className="text-[10px] text-muted uppercase">End</label>
-                <input type="date" className="input-field mt-1 text-xs" value={endDate}
+                <label className="block text-xs font-semibold text-theme-secondary uppercase tracking-wide mb-1">End</label>
+                <input type="date" className="input-field text-sm font-medium" value={endDate}
                   onChange={e => setEndDate(e.target.value)} />
               </div>
             </div>
 
             <div>
-              <label className="text-[10px] text-muted uppercase">Capital (₹)</label>
-              <input type="number" className="input-field mt-1 text-xs" value={capital}
+              <label className="block text-xs font-semibold text-theme-secondary uppercase tracking-wide mb-1">Capital (₹)</label>
+              <input type="number" className="input-field text-sm font-medium" value={capital}
                 onChange={e => setCapital(Number(e.target.value))} min={1000} />
             </div>
 
             <button
               onClick={handleRunBacktest}
               disabled={running || !validation.valid}
-              className="btn-primary w-full flex items-center justify-center gap-2 py-2.5"
+              className="btn-primary w-full flex items-center justify-center gap-2 py-2.5 text-sm"
             >
               {running ? 'Running...' : <><Play className="w-4 h-4" /> Run Backtest</>}
             </button>
           </div>
 
           {/* Quick list of indicator variables */}
-          <div className="mb-4">
+          <div className="mb-5 pt-4 border-t border-border">
             <button onClick={() => setShowExamples(!showExamples)}
-              className="flex items-center gap-1 text-xs text-muted hover:text-theme-primary mb-2">
-              <ChevronDown className={`w-3 h-3 transition-transform ${showExamples ? 'rotate-180' : ''}`} />
+              className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-theme-primary hover:text-accent mb-2.5">
+              <ChevronDown className={`w-4 h-4 transition-transform ${showExamples ? 'rotate-180' : ''}`} />
               Available Variables
             </button>
             {showExamples && (
-              <div className="flex flex-wrap gap-1">
-                {reference.variables?.map(v => (
-                  <span key={v} className="px-1.5 py-0.5 bg-bg-hover rounded text-[10px] font-mono text-accent">{v}</span>
-                ))}
+              <div className="flex flex-wrap gap-1.5">
+                {reference.variables?.map(v => {
+                  const doc = VARIABLE_DOCS[v];
+                  return (
+                    <span
+                      key={v}
+                      tabIndex={0}
+                      onMouseEnter={e => handleShowDocTooltip(e, v, doc?.category || 'Variable', doc?.description || 'Strategy variable')}
+                      onMouseLeave={handleHideDocTooltip}
+                      onFocus={e => handleShowDocTooltip(e, v, doc?.category || 'Variable', doc?.description || 'Strategy variable')}
+                      onBlur={handleHideDocTooltip}
+                      className="px-2 py-1 bg-bg-primary border border-border hover:border-accent rounded text-xs font-mono font-semibold text-accent cursor-help transition-colors"
+                    >
+                      {v}
+                    </span>
+                  );
+                })}
               </div>
             )}
           </div>
 
           {/* Quick list of trading actions functions */}
-          <div>
-            <p className="text-[10px] text-muted uppercase mb-2">Functions</p>
-            <div className="space-y-1">
-              {reference.functions?.map(f => (
-                <p key={f} className="text-[10px] font-mono text-gray-400">{f}()</p>
-              ))}
+          <div className="pt-4 border-t border-border">
+            <p className="text-xs font-bold uppercase tracking-wider text-theme-primary mb-2.5">Functions</p>
+            <div className="flex flex-wrap gap-1.5">
+              {reference.functions?.map(f => {
+                const doc = FUNCTION_DOCS[f];
+                return (
+                  <span
+                    key={f}
+                    tabIndex={0}
+                    onMouseEnter={e => handleShowDocTooltip(e, doc?.signature || `${f}()`, 'Function', doc?.description || 'Trading function')}
+                    onMouseLeave={handleHideDocTooltip}
+                    onFocus={e => handleShowDocTooltip(e, doc?.signature || `${f}()`, 'Function', doc?.description || 'Trading function')}
+                    onBlur={handleHideDocTooltip}
+                    className="px-2 py-1 bg-bg-primary border border-border hover:border-accent rounded text-xs font-mono font-semibold text-theme-primary cursor-help transition-colors"
+                  >
+                    {f}()
+                  </span>
+                );
+              })}
             </div>
           </div>
         </aside>
       </div>
+
+      {/* Floating hover definition tooltip for sidebar variable/function chips */}
+      {hoveredDoc && (
+        <div
+          className="fixed z-50 pointer-events-none glass-card border border-accent/40 shadow-xl px-3 py-2.5 max-w-xs"
+          style={
+            hoveredDoc.rect.left > 280
+              ? {
+                  top: Math.min(window.innerHeight - 110, Math.max(8, hoveredDoc.rect.top - 8)),
+                  right: Math.max(12, window.innerWidth - hoveredDoc.rect.left + 10),
+                }
+              : {
+                  top: Math.max(8, hoveredDoc.rect.top - 96),
+                  left: Math.max(12, Math.min(hoveredDoc.rect.left, window.innerWidth - 280)),
+                }
+          }
+        >
+          <p className="text-xs font-bold uppercase tracking-wider text-accent">{hoveredDoc.title}</p>
+          <p className="text-xs font-mono font-semibold text-theme-primary mt-0.5">{hoveredDoc.label}</p>
+          <p className="text-xs text-theme-secondary mt-1 leading-snug">{hoveredDoc.description}</p>
+        </div>
+      )}
     </div>
   );
 }

@@ -55,7 +55,7 @@ export default function AIAssistant({ onCodeGenerated }) {
         <h3 className="text-xs font-semibold uppercase tracking-wider text-theme-primary">AI Strategy Architect</h3>
       </div>
 
-      <p className="text-xs text-muted mb-3 leading-relaxed">
+      <p className="text-sm text-theme-secondary mb-3 leading-relaxed">
         Describe your strategy rules in plain English. The AI will output valid C++ DSL compiler code.
       </p>
 
@@ -81,7 +81,7 @@ export default function AIAssistant({ onCodeGenerated }) {
 
       {/* AI text response logs container */}
       {response && (
-        <div className="mt-3 p-3 rounded bg-bg-secondary border border-border text-xs text-gray-300 max-h-32 overflow-y-auto">
+        <div className="mt-3 p-3 rounded bg-bg-secondary border border-border text-xs font-medium text-theme-primary max-h-32 overflow-y-auto">
           {response}
         </div>
       )}

@@ -22,6 +22,8 @@
  *    before registering a new one.
  */
 
+import { VARIABLE_DOCS, FUNCTION_DOCS } from './dslDocs';
+
 // Default variables fallback used if the backend API reference is unreachable
 const DEFAULT_VARS = [
   'open', 'high', 'low', 'close', 'volume',
@@ -35,19 +37,20 @@ const DEFAULT_FNS = [
   'buy', 'sell', 'buy_all', 'sell_all', 'shares_owned', 'current_cash', 'portfolio_value',
 ];
 
-// Global variable tracking the registered provider subscription, allowing us to clean it up on editor unmount.
+// Global variables tracking registered providers, allowing us to clean up on re-mount.
 let completionProviderDisposable = null;
+let hoverProviderDisposable = null;
 
 /**
  * registerStrategyCompletions
- * Configures the autocomplete options for Monaco Editor.
+ * Configures autocomplete suggestions and hover definitions for Monaco Editor.
  * 
  * @param {Object} monaco - The Monaco Editor instance library
  * @param {Array} variables - Array of allowed strategy parameters
  * @param {Array} functions - Array of allowed trading functions
  */
 export function registerStrategyCompletions(monaco, variables = DEFAULT_VARS, functions = DEFAULT_FNS) {
-  // Dispose of the previously registered provider to prevent duplicate suggestions in Monaco
+  // Dispose previously registered providers to prevent duplicate suggestions/hovers in Monaco
   if (completionProviderDisposable) {
     try {
       completionProviderDisposable.dispose();
@@ -55,6 +58,15 @@ export function registerStrategyCompletions(monaco, variables = DEFAULT_VARS, fu
       console.warn('Error disposing previous Monaco completion provider:', err);
     }
     completionProviderDisposable = null;
+  }
+
+  if (hoverProviderDisposable) {
+    try {
+      hoverProviderDisposable.dispose();
+    } catch (err) {
+      console.warn('Error disposing previous Monaco hover provider:', err);
+    }
+    hoverProviderDisposable = null;
   }
 
   // Register the completion item provider specifically for Monaco's 'cpp' language configuration
@@ -66,9 +78,10 @@ export function registerStrategyCompletions(monaco, variables = DEFAULT_VARS, fu
       // 1. Map strategy variables into Monaco Variable suggestions
       const varSuggestions = variables.map(v => ({
         label: v,
-        kind: monaco.languages.CompletionItemKind.Variable, // Icon styling type
+        kind: monaco.languages.CompletionItemKind.Variable,
         insertText: v,
-        detail: 'Strategy variable (evaluates daily)',
+        detail: VARIABLE_DOCS[v]?.category || 'Strategy variable',
+        documentation: VARIABLE_DOCS[v]?.description || 'Strategy variable (evaluates daily)',
       }));
 
       // 2. Map trading functions into Monaco Function suggestions.
@@ -82,15 +95,12 @@ export function registerStrategyCompletions(monaco, variables = DEFAULT_VARS, fu
           // InsertAsSnippet format: `${1:quantity}` means the cursor focuses on 'quantity', which is pre-selected.
           insertText: isParameterless ? `${f}()` : `${f}(\${1:quantity})`,
           insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-          detail: 'Trading function call',
+          detail: FUNCTION_DOCS[f]?.signature || `${f}()`,
+          documentation: FUNCTION_DOCS[f]?.description || 'Trading function call',
         };
       });
 
       // 3. Map control structure keywords (if, else statements)
-      // When a beginner inputs 'if', we automatically insert the structure format:
-      // if (condition) {
-      //    [cursor focuses here]
-      // }
       const keywordSuggestions = ['if', 'else'].map(k => ({
         label: k,
         kind: monaco.languages.CompletionItemKind.Keyword,
@@ -101,6 +111,45 @@ export function registerStrategyCompletions(monaco, variables = DEFAULT_VARS, fu
 
       // Return the consolidated list of autocomplete suggestions
       return { suggestions: [...keywordSuggestions, ...varSuggestions, ...fnSuggestions] };
+    },
+  });
+
+  // Register hover provider to display definitions when hovering over variables or functions in the editor
+  hoverProviderDisposable = monaco.languages.registerHoverProvider('cpp', {
+    provideHover: (model, position) => {
+      const wordInfo = model.getWordAtPosition(position);
+      if (!wordInfo) return null;
+
+      const word = wordInfo.word;
+      const lineText = model.getLineContent(position.lineNumber);
+      const afterWord = lineText.slice(wordInfo.endColumn - 1).trimStart();
+      const isCall = afterWord.startsWith('(');
+
+      const fnDoc = FUNCTION_DOCS[word];
+      const varDoc = VARIABLE_DOCS[word];
+
+      if (!fnDoc && !varDoc) return null;
+
+      const range = new monaco.Range(
+        position.lineNumber,
+        wordInfo.startColumn,
+        position.lineNumber,
+        wordInfo.endColumn
+      );
+
+      const contents = [];
+      if (isCall && fnDoc) {
+        contents.push({ value: `**Function** \`${fnDoc.signature}\`` });
+        contents.push({ value: fnDoc.description });
+      } else if (!isCall && varDoc) {
+        contents.push({ value: `**${varDoc.category}** \`${word}\`` });
+        contents.push({ value: varDoc.description });
+      } else if (fnDoc) {
+        contents.push({ value: `**Function** \`${fnDoc.signature}\`` });
+        contents.push({ value: fnDoc.description });
+      }
+
+      return { range, contents };
     },
   });
 }

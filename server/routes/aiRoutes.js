@@ -9,11 +9,11 @@
 
 import { Router } from 'express';
 import { generate } from '../controllers/aiController.js';
-import { auth } from '../middleware/auth.js';
+import { authOrRecruiter } from '../middleware/auth.js';
 
 const router = Router();
 
-// Route: POST /api/ai/generate -> Returns completed C++ strategy templates matching prompt (Authenticated)
-router.post('/generate', auth, generate);
+// Route: POST /api/ai/generate -> Returns completed C++ strategy templates matching prompt
+router.post('/generate', authOrRecruiter, generate);
 
 export default router;

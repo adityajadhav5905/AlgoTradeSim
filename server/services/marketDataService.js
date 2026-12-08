@@ -21,12 +21,14 @@ import { ALL_SYMBOLS } from '../utils/constants.js';
 // How long (in seconds) Redis should retain cached OHLCV data before expiring.
 // Historical daily candles are stable within a trading day, so 24 h is safe.
 // Override via environment variable: REDIS_MARKET_DATA_TTL_SECONDS
-const REDIS_TTL_SECONDS = parseInt(process.env.REDIS_MARKET_DATA_TTL_SECONDS, 10) || 86400; // 24 hours
+// Read dynamically so dotenv.config() in index.js has already populated process.env.
+function getRedisTtlSeconds() {
+  return parseInt(process.env.REDIS_MARKET_DATA_TTL_SECONDS, 10) || 86400; // 24 hours
+}
 
-// Mirror TTL for the in-memory L1 cache (milliseconds).
-// Keeps the two layers consistent; prevents serving stale data from RAM when
-// the Redis entry has already expired (e.g. after a long-running process).
-const MEM_TTL_MS = REDIS_TTL_SECONDS * 1000;
+function getMemTtlMs() {
+  return getRedisTtlSeconds() * 1000;
+}
 
 /**
  * In-memory cache entry shape:
@@ -49,20 +51,25 @@ let isRedisConnected = false;
 const CACHE_INVALIDATE_CHANNEL = 'cache:invalidate';
 
 async function initRedis() {
+  const url = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
+  const clientOptions = {
+    url,
+    socket: {
+      connectTimeout: 3000,
+      // Fail fast on initial startup when Redis is unreachable; allow brief retries only after a live connection drops
+      reconnectStrategy: (retries) => (isRedisConnected && retries < 5 ? Math.min((retries + 1) * 500, 2000) : false),
+    },
+  };
+
   try {
-    const url = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
-    redisClient = createClient({ url });
-    redisSubClient = createClient({ url });
+    redisClient = createClient(clientOptions);
+    redisSubClient = createClient(clientOptions);
 
     redisClient.on('error', (err) => {
       if (isRedisConnected) {
         console.warn('[Redis] Connection lost:', err.message);
       }
       isRedisConnected = false;
-    });
-
-    redisClient.on('connect', () => {
-      // Connecting event
     });
 
     redisClient.on('ready', () => {
@@ -75,7 +82,9 @@ async function initRedis() {
     });
 
     redisSubClient.on('error', (err) => {
-      console.warn('[Redis Sub] Client Error:', err.message);
+      if (isRedisConnected) {
+        console.warn('[Redis Sub] Client Error:', err.message);
+      }
     });
 
     await Promise.all([
@@ -89,8 +98,16 @@ async function initRedis() {
     });
     console.log('[Redis Sub] Subscribed to cache invalidation channel');
   } catch (err) {
-    console.warn('[Redis] Initialization failed:', err.message);
+    console.warn('[Redis] Connection failed — running without Redis cache:', err.message);
     isRedisConnected = false;
+    try {
+      if (redisClient?.isOpen) redisClient.destroy();
+      if (redisSubClient?.isOpen) redisSubClient.destroy();
+    } catch {
+      // Ignore cleanup errors when tearing down failed clients
+    }
+    redisClient = null;
+    redisSubClient = null;
   }
 }
 // import dotenv from 'dotenv';
@@ -180,7 +197,7 @@ export async function loadSymbolData(symbol) {
         console.log(`[Cache] Hit ${cacheKey}`);
         const candles = JSON.parse(cachedData);
         // Populate in-memory cache with a fresh TTL window
-        cache.set(upper, { candles, expiresAt: Date.now() + MEM_TTL_MS });
+        cache.set(upper, { candles, expiresAt: Date.now() + getMemTtlMs() });
         return candles;
       } else {
         console.log(`[Cache] Miss ${cacheKey}`);
@@ -254,13 +271,14 @@ export async function loadSymbolData(symbol) {
     console.log(`Successfully fetched ${upper} (${candles.length} rows)`);
 
     // Save to in-memory cache with TTL
-    cache.set(upper, { candles, expiresAt: Date.now() + MEM_TTL_MS });
+    cache.set(upper, { candles, expiresAt: Date.now() + getMemTtlMs() });
 
     // Save to Redis cache with TTL (EX sets expiry in seconds)
     if (isRedisConnected && redisClient) {
       try {
-        await redisClient.set(cacheKey, JSON.stringify(candles), { EX: REDIS_TTL_SECONDS });
-        console.log(`[Cache] Saved ${cacheKey} (TTL: ${REDIS_TTL_SECONDS}s)`);
+        const ttlSeconds = getRedisTtlSeconds();
+        await redisClient.set(cacheKey, JSON.stringify(candles), { EX: ttlSeconds });
+        console.log(`[Cache] Saved ${cacheKey} (TTL: ${ttlSeconds}s)`);
       } catch (err) {
         console.error(`[Redis] Error setting key ${cacheKey}:`, err.message);
       }

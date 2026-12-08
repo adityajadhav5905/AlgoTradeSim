@@ -95,7 +95,7 @@ export async function deduplicator(req, res, next) {
 
   try {
     const { code, stocks, startDate, endDate, initialCapital } = req.body;
-    const userId = req.user?.userId || 'anonymous';
+    const userId = req.user?.userId || req.headers['x-recruiter-session'] || req.ip || 'anonymous';
 
     // Build unique identifier payload from backtest parameters, scoped per user
     const payload = JSON.stringify({

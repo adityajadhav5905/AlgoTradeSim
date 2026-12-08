@@ -28,7 +28,7 @@ export default function TradeHistoryTable({ trades }) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-border text-muted text-xs uppercase">
+          <tr className="border-b border-border text-theme-secondary text-xs font-semibold uppercase">
             <th className="text-left p-3">Date</th>
             <th className="text-left p-3">Stock</th>
             <th className="text-left p-3">Action</th>

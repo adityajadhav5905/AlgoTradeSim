@@ -29,7 +29,7 @@ const api = axios.create({
 });
 
 // Axios Request Interceptor: Automatically injects the JWT authentication token
-// from local storage into the 'Authorization' header of every request.
+// from local storage, or recruiter preview headers from session storage.
 api.interceptors.request.use(
   (config) => {
     const stored = localStorage.getItem('algotrade_user');
@@ -38,9 +38,23 @@ api.interceptors.request.use(
         const user = JSON.parse(stored);
         if (user.token) {
           config.headers.Authorization = `Bearer ${user.token}`;
+          return config;
         }
       } catch (err) {
         console.error('[API Interceptor] Failed to parse cached session token:', err.message);
+      }
+    }
+
+    const recruiterStored = sessionStorage.getItem('algotrade_recruiter_session');
+    if (recruiterStored) {
+      try {
+        const recruiterSession = JSON.parse(recruiterStored);
+        if (recruiterSession?.sessionId) {
+          config.headers['X-Recruiter-Mode'] = 'true';
+          config.headers['X-Recruiter-Session'] = recruiterSession.sessionId;
+        }
+      } catch (err) {
+        console.error('[API Interceptor] Failed to parse recruiter session:', err.message);
       }
     }
     return config;
@@ -55,6 +69,7 @@ api.interceptors.response.use(
     if (error.response && error.response.status === 401) {
       console.warn('[API Interceptor] 401 Unauthorized encountered. Clearing session.');
       localStorage.removeItem('algotrade_user');
+      sessionStorage.removeItem('algotrade_recruiter_session');
       if (window.location.pathname !== '/') {
         window.location.href = '/';
       }

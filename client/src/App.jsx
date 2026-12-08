@@ -34,22 +34,22 @@ import LoadingSpinner from './components/LoadingSpinner';
  * @returns {React.Component} The page component, a redirect, or a loading spinner
  */
 function ProtectedRoute({ children }) {
-  // Extract isLoggedIn status and current login cache loading status from UserContext
-  const { isLoggedIn, loading } = useUser();
+  // Extract hasAccess status (logged-in user or recruiter preview) and session loading status from UserContext
+  const { hasAccess, loading } = useUser();
 
-  // If we are still checking local storage for an active session, show a full screen spinner.
+  // If we are still checking storage for an active session, show a full screen spinner.
   if (loading) return <LoadingSpinner fullScreen />;
 
-  // If the user is not logged in, redirect them to the landing/onboarding page.
+  // If the user is neither logged in nor in recruiter mode, redirect them to the landing/onboarding page.
   // We use `replace` so they can't click the browser "Back" button to return to the protected area.
-  if (!isLoggedIn) return <Navigate to="/" replace />;
+  if (!hasAccess) return <Navigate to="/" replace />;
 
-  // If they are logged in, render the actual protected page component.
+  // If they have access, render the actual protected page component.
   return children;
 }
 
 export default function App() {
-  const { isLoggedIn, loading } = useUser();
+  const { hasAccess, isRecruiter, loading } = useUser();
 
   // Show a loading screen on initial app startup while verifying user login session.
   if (loading) return <LoadingSpinner fullScreen />;
@@ -58,10 +58,11 @@ export default function App() {
     <Routes>
       {/* 
         The root path `/` checks:
+        - If in recruiter mode: Redirect straight to the Strategy Editor (`/editor`).
         - If logged in: Redirect straight to the Dashboard (`/dashboard`).
-        - If NOT logged in: Render the onboarding sign-in screen.
+        - Otherwise: Render the onboarding sign-in screen.
       */}
-      <Route path="/" element={isLoggedIn ? <Navigate to="/dashboard" replace /> : <Onboarding />} />
+      <Route path="/" element={hasAccess ? <Navigate to={isRecruiter ? '/editor' : '/dashboard'} replace /> : <Onboarding />} />
 
       {/* 
         Nested Routes wrapped inside a Layout:

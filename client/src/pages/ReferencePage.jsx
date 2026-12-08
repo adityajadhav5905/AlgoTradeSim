@@ -16,65 +16,15 @@
  */
 
 import { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen } from 'lucide-react';
+import { ArrowLeft, BookOpen, Code2, Terminal, FileCode2, Info } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useUser } from '../context/UserContext';
 import { getReference } from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
-
-// Local documentation dictionary defining indicators and pricing parameters
-const VARIABLE_DOCS = {
-  // Price data
-  open: { category: 'Price Data', description: 'Opening price of the current day' },
-  high: { category: 'Price Data', description: 'Highest price during the current day' },
-  low: { category: 'Price Data', description: 'Lowest price during the current day' },
-  close: { category: 'Price Data', description: 'Closing price of the current day' },
-  volume: { category: 'Price Data', description: 'Trading volume for the current day' },
-
-  // Simple Moving Averages
-  sma20: { category: 'Moving Averages', description: 'Simple Moving Average over 20 days' },
-  sma50: { category: 'Moving Averages', description: 'Simple Moving Average over 50 days' },
-  sma100: { category: 'Moving Averages', description: 'Simple Moving Average over 100 days' },
-  sma200: { category: 'Moving Averages', description: 'Simple Moving Average over 200 days' },
-
-  // Exponential Moving Averages
-  ema20: { category: 'Moving Averages', description: 'Exponential Moving Average over 20 days' },
-  ema50: { category: 'Moving Averages', description: 'Exponential Moving Average over 50 days' },
-  ema100: { category: 'Moving Averages', description: 'Exponential Moving Average over 100 days' },
-
-  // Technical Indicators
-  rsi: { category: 'Indicators', description: 'Relative Strength Index (0-100). Values < 30 suggest oversold, > 70 suggest overbought' },
-  macd: { category: 'Indicators', description: 'MACD value (difference between 12-day and 26-day EMA). Positive = bullish, Negative = bearish' },
-  atr: { category: 'Indicators', description: 'Average True Range - measures market volatility' },
-
-  // 52-week ranges
-  high_52w: { category: '52-Week Range', description: 'Highest price in the last 52 weeks' },
-  low_52w: { category: '52-Week Range', description: 'Lowest price in the last 52 weeks' },
-
-  // Monthly ranges
-  high_1m: { category: 'Monthly Range', description: 'Highest price in the last 1 month' },
-  low_1m: { category: 'Monthly Range', description: 'Lowest price in the last 1 month' },
-
-  // Weekly ranges
-  high_1w: { category: 'Weekly Range', description: 'Highest price in the last 1 week' },
-  low_1w: { category: 'Weekly Range', description: 'Lowest price in the last 1 week' },
-
-  // Portfolio state variables
-  cash: { category: 'Portfolio', description: 'Current available cash in your portfolio' },
-  portfolio_value: { category: 'Portfolio', description: 'Total portfolio value (cash + positions)' },
-};
-
-// Documentation descriptions for transaction commands
-const FUNCTION_DOCS = {
-  buy: { description: 'buy(qty) - Buy the specified quantity of shares at market price' },
-  sell: { description: 'sell(qty) - Sell the specified quantity of shares at market price' },
-  buy_all: { description: 'buy_all() - Invest all available cash to buy as many shares as possible' },
-  sell_all: { description: 'sell_all() - Sell all holdings of the current stock' },
-  shares_owned: { description: 'shares_owned() - Returns the number of shares you currently own' },
-  current_cash: { description: 'current_cash() - Returns your available cash balance' },
-  portfolio_value: { description: 'portfolio_value() - Returns total portfolio value' },
-};
+import { VARIABLE_DOCS, FUNCTION_DOCS } from '../utils/dslDocs';
 
 export default function ReferencePage() {
+  const { isRecruiter } = useUser();
   const [reference, setReference] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -117,33 +67,33 @@ export default function ReferencePage() {
     <div className="p-4 md:p-6 space-y-6 animate-fade-in">
       {/* Page Header */}
       <div className="flex items-center gap-4">
-        <Link to="/dashboard" className="text-muted hover:text-accent transition-colors">
+        <Link to={isRecruiter ? '/editor' : '/dashboard'} className="text-muted hover:text-accent transition-colors">
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div className="flex items-center gap-3">
           <BookOpen className="w-6 h-6 text-accent" />
           <div>
             <h1 className="text-2xl font-bold text-theme-primary">Strategy Reference</h1>
-            <p className="text-xs text-muted mt-1">Available variables and functions for your trading strategies</p>
+            <p className="text-sm text-theme-secondary mt-1">Available variables and functions for your trading strategies</p>
           </div>
         </div>
       </div>
 
       {/* Variables grid */}
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold text-theme-primary flex items-center gap-2">
-          <span className="text-accent">📊</span> Variables
+        <h2 className="text-lg font-bold text-theme-primary flex items-center gap-2">
+          <Code2 className="w-5 h-5 text-accent" /> Variables
         </h2>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {Object.entries(categories).map(([category, vars]) => (
             <div key={category} className="glass-card p-4">
-              <h3 className="font-semibold text-accent mb-3 text-sm uppercase tracking-wider">{category}</h3>
+              <h3 className="font-bold text-accent mb-3 text-xs uppercase tracking-wider">{category}</h3>
               <div className="space-y-2">
                 {vars.map(v => (
-                  <div key={v.name} className="bg-bg-secondary rounded p-3 border border-border/50">
+                  <div key={v.name} className="bg-bg-secondary rounded p-3 border border-border/70">
                     <p className="font-mono text-sm font-semibold text-theme-primary">{v.name}</p>
-                    <p className="text-xs text-muted mt-1">{v.description}</p>
+                    <p className="text-xs text-theme-secondary mt-1">{v.description}</p>
                   </div>
                 ))}
               </div>
@@ -154,15 +104,15 @@ export default function ReferencePage() {
 
       {/* Functions section */}
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold text-theme-primary flex items-center gap-2">
-          <span className="text-accent">⚙️</span> Functions
+        <h2 className="text-lg font-bold text-theme-primary flex items-center gap-2">
+          <Terminal className="w-5 h-5 text-accent" /> Functions
         </h2>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {Object.entries(FUNCTION_DOCS).map(([fnName, docs]) => (
             <div key={fnName} className="glass-card p-4">
               <p className="font-mono text-sm font-semibold text-success mb-2">{docs.description}</p>
-              <div className="text-xs text-muted space-y-1">
+              <div className="text-xs text-theme-secondary space-y-1">
                 <p>
                   {fnName.includes('buy') && !fnName.includes('_all') && 'Executes at the next day\'s open price'}
                   {fnName.includes('sell') && !fnName.includes('_all') && 'Executes at the next day\'s open price'}
@@ -179,17 +129,17 @@ export default function ReferencePage() {
 
       {/* Example templates */}
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold text-theme-primary flex items-center gap-2">
-          <span className="text-accent">💡</span> Example Strategies
+        <h2 className="text-lg font-bold text-theme-primary flex items-center gap-2">
+          <FileCode2 className="w-5 h-5 text-accent" /> Example Strategies
         </h2>
 
         <div className="space-y-3">
           {reference?.examples?.map(ex => (
             <div key={ex.name} className="glass-card p-4">
               <h3 className="font-semibold text-theme-primary mb-1">{ex.name}</h3>
-              <p className="text-xs text-muted mb-3">{ex.description}</p>
+              <p className="text-xs text-theme-secondary mb-3">{ex.description}</p>
               {/* pre block preserves format breaks and tabs */}
-              <pre className="bg-bg-secondary border border-border/50 rounded p-3 text-[11px] font-mono text-theme-secondary overflow-x-auto">
+              <pre className="bg-bg-secondary border border-border rounded p-3 text-xs font-mono text-theme-primary overflow-x-auto">
                 {ex.code}
               </pre>
             </div>
@@ -199,10 +149,10 @@ export default function ReferencePage() {
 
       {/* General tips panel */}
       <div className="glass-card p-5 bg-accent/5 border border-accent/20">
-        <h3 className="font-semibold text-theme-primary mb-3 flex items-center gap-2">
-          <span>💡</span> Quick Tips
+        <h3 className="font-bold text-theme-primary mb-3 flex items-center gap-2">
+          <Info className="w-5 h-5 text-accent" /> Quick Tips
         </h3>
-        <ul className="text-sm text-muted space-y-2 ml-6 list-disc">
+        <ul className="text-sm text-theme-secondary space-y-2 ml-6 list-disc">
           <li>All trading functions (buy/sell) execute at the <strong>next day's open price</strong>, not immediately</li>
           <li>Orders are placed after the strategy evaluation is complete for the current day</li>
           <li>Use <code className="text-accent font-mono">if</code> conditions to check variables and trigger trades</li>

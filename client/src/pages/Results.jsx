@@ -18,8 +18,9 @@
  */
 
 import { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useLocation, Link } from 'react-router-dom';
 import { ArrowLeft, TrendingUp, TrendingDown, Download } from 'lucide-react';
+import { useUser } from '../context/UserContext';
 import { getBacktest } from '../services/api';
 import { buildBacktestReport, formatCurrency, formatPercent, formatTradeLogLine, getReturnColor } from '../utils/format';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -50,6 +51,8 @@ const TABS = ['Equity Curve', 'Price Chart', 'Drawdown', 'Monthly Returns', 'Tra
 
 export default function Results() {
   const { backtestId } = useParams(); // Extract simulation ID from URL
+  const location = useLocation();
+  const { user, isRecruiter, getRecruiterBacktest } = useUser();
   const [data, setData] = useState(null); // Stores complete backtest response structure
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(0); // Controls which chart is displayed
@@ -58,6 +61,20 @@ export default function Results() {
   useEffect(() => {
     async function load() {
       try {
+        const stateData = location.state?.backtestData;
+        if (stateData && stateData.backtestId === backtestId) {
+          setData(stateData);
+          setSelectedStock(stateData.stocks?.[0]);
+          return;
+        }
+
+        if (isRecruiter) {
+          const ephemeral = getRecruiterBacktest(backtestId);
+          setData(ephemeral);
+          setSelectedStock(ephemeral?.stocks?.[0] || null);
+          return;
+        }
+
         const res = await getBacktest(backtestId);
         setData(res.data);
         // Default candlestick chart to the first stock traded in this simulation
@@ -69,7 +86,7 @@ export default function Results() {
       }
     }
     load();
-  }, [backtestId]);
+  }, [backtestId, isRecruiter, location.state, getRecruiterBacktest]);
 
   if (loading) return <LoadingSpinner />;
   if (!data) return <p className="p-6 text-danger">Backtest not found</p>;
@@ -126,12 +143,12 @@ export default function Results() {
     <div className="p-4 md:p-6 space-y-6 animate-fade-in">
       {/* Header */}
       <div className="flex items-center gap-4 flex-wrap">
-        <Link to="/dashboard" className="text-muted hover:text-accent transition-colors">
+        <Link to={isRecruiter ? '/editor' : '/dashboard'} className="text-muted hover:text-accent transition-colors">
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div>
           <h1 className="text-xl font-bold text-theme-primary">{data.strategyName}</h1>
-          <p className="text-xs text-muted">
+          <p className="text-xs font-medium text-theme-secondary">
             {data.stocks?.join(', ')} · {data.startDate} → {data.endDate}
           </p>
         </div>
@@ -168,7 +185,7 @@ export default function Results() {
           const color = colored ? getReturnColor(val) : highlight ? 'text-accent' : 'text-theme-primary';
           return (
             <div key={key} className="glass-card p-3">
-              <p className="text-[10px] text-muted uppercase tracking-wider mb-1">{label}</p>
+              <p className="text-xs font-semibold text-theme-secondary uppercase tracking-wider mb-1">{label}</p>
               <p className={`text-lg font-bold font-mono ${color}`}>{display}</p>
             </div>
           );

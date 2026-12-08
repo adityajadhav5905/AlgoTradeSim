@@ -23,7 +23,7 @@ export default function ThemeToggle({ className = '' }) {
 
   return (
     <button
-      onClick={toggleTheme} // Run context switch on click
+      onClick={(e) => toggleTheme(e)} // Pass click coordinates for corner-to-corner theme transition
       title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
       aria-label="Toggle theme"
       // Combine custom class styling passed from parent components with standard Tailwind styles

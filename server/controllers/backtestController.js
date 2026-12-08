@@ -51,7 +51,6 @@ export const runBacktestHandler = async (req, res) => {
       strategyId, strategyName, code,
       stocks, startDate, endDate, initialCapital = DEFAULT_CAPITAL,
     } = req.body;
-    const { userId, name: userName } = req.user; // Securely read user context from JWT token
 
     // Validate parameter inputs
     if (!code || !stocks?.length || !startDate || !endDate) {
@@ -61,12 +60,11 @@ export const runBacktestHandler = async (req, res) => {
     // 1. Run time-series simulation loops inside the engine
     const result = await runBacktest({ code, stocks, startDate, endDate, initialCapital });
 
-    // 2. Save detailed backtest report to databases
-    const backtest = await Backtest.create({
+    const backtestPayload = {
       backtestId: result.backtestId,
-      userId,
-      userName: userName || 'Trader',
-      strategyId: strategyId || null,
+      userId: req.user?.userId || null,
+      userName: req.user ? (req.user.name || 'Trader') : 'Recruiter',
+      strategyId: req.isRecruiter ? null : (strategyId || null),
       strategyName: strategyName || 'Untitled Strategy',
       stocks,
       startDate,
@@ -92,7 +90,21 @@ export const runBacktestHandler = async (req, res) => {
       monthlyReturns: result.monthlyReturns,
       portfolioGrowth: result.portfolioGrowth,
       priceData: result.priceData,
-    });
+    };
+
+    // Recruiter preview mode: return ephemeral simulation results without persisting to DB or leaderboard
+    if (req.isRecruiter || !req.user) {
+      return res.status(200).json({
+        ...backtestPayload,
+        ephemeral: true,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    const { userId, name: userName } = req.user; // Securely read user context from JWT token
+
+    // 2. Save detailed backtest report to databases
+    const backtest = await Backtest.create(backtestPayload);
 
     // 3. Upsert entry to the global rankings leaderboard collection
     await Leaderboard.findOneAndUpdate(

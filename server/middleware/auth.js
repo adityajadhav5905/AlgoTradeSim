@@ -40,3 +40,23 @@ export const auth = (req, res, next) => {
     return res.status(401).json({ error: 'Access denied. Invalid or expired session token.', details: err.message });
   }
 };
+
+/**
+ * Optional authentication middleware that allows recruiter preview requests
+ * (identified via X-Recruiter-Mode: true when no Bearer token is present)
+ * to bypass login without creating or accessing any user profile.
+ */
+export const authOrRecruiter = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    return auth(req, res, next);
+  }
+
+  if (req.headers['x-recruiter-mode'] === 'true') {
+    req.isRecruiter = true;
+    req.user = null;
+    return next();
+  }
+
+  return res.status(401).json({ error: 'Access denied. Authorization token missing or invalid.' });
+};

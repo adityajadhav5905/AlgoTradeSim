@@ -16,11 +16,11 @@ import {
   runBacktestHandler, getBacktest, getBacktests, clearBacktests,
 } from '../controllers/backtestController.js';
 import { rateLimiter, deduplicator } from '../middleware/backtestGuard.js';
-import { auth } from '../middleware/auth.js';
+import { auth, authOrRecruiter } from '../middleware/auth.js';
 
 const router = Router();
 
-router.post('/run', auth, rateLimiter, deduplicator, runBacktestHandler);
+router.post('/run', authOrRecruiter, rateLimiter, deduplicator, runBacktestHandler);
 router.get('/', auth, getBacktests);
 router.post('/clear', auth, clearBacktests);
 router.get('/:id', auth, getBacktest); // :id maps to backtestId

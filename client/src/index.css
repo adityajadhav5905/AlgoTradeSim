@@ -4,42 +4,44 @@
 
 /* Light mode (default when .dark is absent) */
 :root {
+  color-scheme: light;
   --bg-primary: #f1f5f9;
   --bg-secondary: #ffffff;
   --bg-card: #ffffff;
-  --bg-hover: #f8fafc;
+  --bg-hover: #e2e8f0;
   --fg-primary: #0f172a;
-  --fg-secondary: #475569;
-  --fg-muted: #64748b;
-  --border-color: #e2e8f0;
-  --accent: #0099cc;
-  --accent-dim: #007aa3;
-  --success: #059669;
+  --fg-secondary: #1e293b;
+  --fg-muted: #334155;
+  --border-color: #cbd5e1;
+  --accent: #007aa3;
+  --accent-dim: #005f80;
+  --success: #047857;
   --danger: #dc2626;
   --chart-bg: #ffffff;
   --chart-grid: #e2e8f0;
-  --chart-text: #64748b;
-  --overlay: rgba(15, 23, 42, 0.4);
+  --chart-text: #334155;
+  --overlay: rgba(15, 23, 42, 0.45);
 }
 
-/* Dark mode — unchanged from original design */
+/* Dark mode */
 .dark {
+  color-scheme: dark;
   --bg-primary: #0a0e14;
   --bg-secondary: #111820;
   --bg-card: #151c27;
-  --bg-hover: #1a2332;
-  --fg-primary: #f1f5f9;
-  --fg-secondary: #94a3b8;
-  --fg-muted: #6b7280;
-  --border-color: #1e293b;
+  --bg-hover: #1e293b;
+  --fg-primary: #f8fafc;
+  --fg-secondary: #cbd5e1;
+  --fg-muted: #94a3b8;
+  --border-color: #263449;
   --accent: #00d1ff;
   --accent-dim: #00a8cc;
   --success: #00ff88;
   --danger: #ff4d4d;
   --chart-bg: #111820;
   --chart-grid: #1e293b;
-  --chart-text: #94a3b8;
-  --overlay: rgba(0, 0, 0, 0.6);
+  --chart-text: #cbd5e1;
+  --overlay: rgba(0, 0, 0, 0.65);
 }
 
 * {
@@ -52,7 +54,36 @@ body {
   color: var(--fg-primary);
   font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.45s ease, color 0.45s ease;
+}
+
+/* View Transition API: smooth corner-to-corner clip-path reveal on theme change */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Ensure native date calendar icon is crisp white in dark mode */
+input[type="date"] {
+  color-scheme: inherit;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+}
+
+.dark input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: brightness(0) invert(1);
+  opacity: 0.95;
 }
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -70,7 +101,7 @@ body {
     @apply font-semibold px-4 py-2 rounded transition-all duration-200
            disabled:opacity-50 disabled:cursor-not-allowed;
     background: var(--accent);
-    color: var(--bg-primary);
+    color: #ffffff;
   }
   .btn-primary:hover:not(:disabled) {
     background: var(--accent-dim);

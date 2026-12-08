@@ -18,7 +18,7 @@ import {
   getStrategies, createStrategy, updateStrategy,
   deleteStrategy, validateStrategyCode,
 } from '../controllers/strategyController.js';
-import { auth } from '../middleware/auth.js';
+import { auth, authOrRecruiter } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -26,6 +26,6 @@ router.get('/', auth, getStrategies);
 router.post('/', auth, createStrategy);
 router.put('/:id', auth, updateStrategy); // :id maps to strategyId
 router.delete('/:id', auth, deleteStrategy);
-router.post('/validate', auth, validateStrategyCode);
+router.post('/validate', authOrRecruiter, validateStrategyCode);
 
 export default router;

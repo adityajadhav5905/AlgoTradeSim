@@ -35,8 +35,14 @@ export default function Onboarding() {
   const [error, setError] = useState(''); // Stores server validation error messages
   const [infoMessage, setInfoMessage] = useState(''); // Stores helpful instructions (e.g. OTP sentinel alerts)
 
-  const { requestOtp, verifyOtp } = useUser(); // Grab authentication endpoints from context
+  const { requestOtp, verifyOtp, enterRecruiterMode } = useUser(); // Grab authentication endpoints from context
   const navigate = useNavigate(); // Navigation router hook
+
+  // Bypass authentication for recruiters trying out the platform
+  const handleRecruiterAccess = () => {
+    enterRecruiterMode();
+    navigate('/editor');
+  };
 
   // Step 1: Submit Phone Number to request code
   const handleRequestOtp = async (e) => {
@@ -120,7 +126,7 @@ export default function Onboarding() {
             <SiteLogo className="h-12" />
           </div>
           <h1 className="text-3xl font-bold text-theme-primary mb-2">Welcome to AlgoTrade Simulator</h1>
-          <p className="text-muted text-sm">
+          <p className="text-theme-secondary text-sm">
             Create, test, and compare algorithmic trading strategies on historical Indian market data.
           </p>
         </div>
@@ -132,7 +138,7 @@ export default function Onboarding() {
           {step === 'phone' && (
             <form onSubmit={handleRequestOtp} className="space-y-6">
               <div>
-                <label className="block text-xs font-medium text-muted uppercase tracking-wider mb-2">
+                <label className="block text-xs font-semibold text-theme-secondary uppercase tracking-wider mb-2">
                   Phone Number
                 </label>
                 <div className="relative">
@@ -167,7 +173,7 @@ export default function Onboarding() {
           {step === 'otp' && (
             <form onSubmit={handleVerifyOtp} className="space-y-6">
               <div>
-                <label className="block text-xs font-medium text-muted uppercase tracking-wider mb-2">
+                <label className="block text-xs font-semibold text-theme-secondary uppercase tracking-wider mb-2">
                   Enter 6-Digit OTP
                 </label>
                 <div className="relative">
@@ -214,7 +220,7 @@ export default function Onboarding() {
           {step === 'name' && (
             <form onSubmit={handleVerifyOtp} className="space-y-6">
               <div>
-                <label className="block text-xs font-medium text-muted uppercase tracking-wider mb-2">
+                <label className="block text-xs font-semibold text-theme-secondary uppercase tracking-wider mb-2">
                   Your Name
                 </label>
                 <div className="relative">
@@ -250,6 +256,21 @@ export default function Onboarding() {
               </button>
             </form>
           )}
+
+          {/* Recruiter Try-Out Route (Bypasses authentication and persistence) */}
+          <div className="pt-5 border-t border-border space-y-3 text-center">
+            <p className="text-sm font-medium text-theme-secondary">
+              If you wish to try out without logging in.
+            </p>
+            <button
+              type="button"
+              onClick={handleRecruiterAccess}
+              disabled={loading}
+              className="btn-primary w-full flex items-center justify-center gap-2 py-3"
+            >
+              Try without Signup <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
 
         </div>
       </div>
