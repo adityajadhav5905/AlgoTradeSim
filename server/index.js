@@ -47,19 +47,39 @@ app.use((req, res, next) => {
 // Port is read from environment config, default to 5000 if empty
 const PORT = process.env.PORT || 5000;
 
-// Setup CORS: Allows requests from the configured CLIENT_URL and any local development ports (e.g. 5173, 5174, etc.)
-const allowedOrigins = [process.env.CLIENT_URL].filter(Boolean);
-app.use(cors({
-  origin: function (origin, callback) {
+// Setup CORS: Allows requests from Vercel production, configured CLIENT_URL(s), and local dev ports
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://algo-trade-sim.vercel.app',
+];
+
+const envOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((url) => url.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const allowedOrigins = new Set([...DEFAULT_ALLOWED_ORIGINS, ...envOrigins]);
+
+const corsOptions = {
+  origin(origin, callback) {
+    // Allow requests without an Origin header (e.g., curl, health checks, server-to-server)
     if (!origin) return callback(null, true);
-    const isLocalhost = /^http:\/\/localhost:\d+$/.test(origin);
-    if (isLocalhost || allowedOrigins.includes(origin)) {
+
+    const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+    const isLocalhost = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(normalizedOrigin);
+
+    if (isLocalhost || allowedOrigins.has(normalizedOrigin)) {
       return callback(null, true);
     }
     return callback(new Error('Not allowed by CORS'));
   },
-  credentials: true
-}));
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Recruiter-Mode', 'X-Recruiter-Session'],
+  credentials: true,
+  optionsSuccessStatus: 204,
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 
 // Setup Request Parser: Decodes JSON bodies. Limit increased to 10mb to handle long strategy code transmissions.
 app.use(express.json({ limit: '10mb' }));
@@ -124,6 +144,9 @@ app.get('*', (req, res, next) => {
 // If any API controller encounters an unhandled exception, it forwards it to `next(err)`.
 // This catch-all middleware intercepts it, logs the error stack trace, and returns a clean 500 status.
 app.use((err, req, res, next) => {
+  if (err.message === 'Not allowed by CORS') {
+    return res.status(403).json({ error: 'Not allowed by CORS' });
+  }
   console.error(err.stack);
   res.status(500).json({ error: 'Internal server error' });
 });
